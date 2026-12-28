@@ -27,6 +27,18 @@ test('real HWPX nested table structure reaches lint engine',()=>fixture(async di
  const path=join(dir,'nested.hwpx');await writeFile(path,await z.generateAsync({type:'nodebuffer'}));
  assert.ok((await lintFile(path)).findings.some(f=>f.ruleId==='MOIS-NESTED-TABLE'));
 }));
+test('invisible-text parser warning keeps structurally complete HWPX coverage',()=>fixture(async dir=>{
+ const z=await JSZip.loadAsync(await markdownToHwpx(good));
+ const header=await z.file('Contents/header.xml')!.async('string');
+ const white=header.replace(/(<hh:charPr id="0"[^>]*\btextColor=")#[0-9A-Fa-f]{6}(")/,'$1#FFFFFF$2');
+ assert.notEqual(white,header);
+ z.file('Contents/header.xml',white);
+ const path=join(dir,'invisible.hwpx');await writeFile(path,await z.generateAsync({type:'nodebuffer'}));
+ const result=await lintFile(path);
+ assert.ok(result.parserWarnings.some((w:any)=>w.code==='INVISIBLE_TEXT'));
+ assert.equal(result.coverage.complete,true);
+ assert.equal(result.findings.length,0);
+}));
 test('incomplete coverage exits 1 even when no Error finding',()=>fixture(async dir=>{const path=join(dir,'html.md');await writeFile(path,'<table><tr><td>예산</td></tr></table>');const r=cli('lint',path,'--profile','mois-core','--format','json');assert.equal(r.status,1);assert.equal(JSON.parse(r.stdout).coverage.complete,false);}));
 test('invalid profile and output format are rejected',()=>{assert.equal(cli('lint','x.md','--profile','wrong').status,2);assert.equal(cli('lint','x.md','--format','wrong').status,2);});
 test('rules JSON separates official principle from implementation',()=>{const r=cli('rules','--format','json');assert.equal(r.status,0);const data=JSON.parse(r.stdout);assert.ok(data.rules.some((r:any)=>r.origin==='mois'&&r.source&&r.implementation));assert.ok(data.rules.some((r:any)=>r.origin==='aidocready'&&!r.source));});
