@@ -6,6 +6,7 @@ import { parse } from 'kordoc';
 import { markdownBlocks } from './markdown.js';
 import { AidocreadyError } from './errors.js';
 import { lintBlocks } from './engine.js';
+const completeWarnings=new Set(['PAGE_BOUNDARY_APPROXIMATE','HIDDEN_TEXT_FILTERED','OCR_APPLIED','INVISIBLE_TEXT']);
 export async function lintFile(path:string,profile:ProfileInput='recommended',options:{maxBytes?:number}={}) {
  const ext=extname(path).toLowerCase();
  if(!['.md','.markdown','.hwpx'].includes(ext))throw new AidocreadyError('UNSUPPORTED_FORMAT','지원 형식: Markdown (.md, .markdown), HWPX (.hwpx)');
@@ -19,7 +20,7 @@ export async function lintFile(path:string,profile:ProfileInput='recommended',op
  if(!parsed.success)throw new AidocreadyError('PARSE_FAILED',`Kordoc 파싱 실패: ${parsed.error}`,parsed.code);
  if(parsed.fileType!=='hwpx')throw new AidocreadyError('UNSUPPORTED_FORMAT','파일 내용이 HWPX 형식과 일치하지 않습니다.');
  const warnings=parsed.warnings??[];
- const incomplete=warnings.some(w=>!['PAGE_BOUNDARY_APPROXIMATE','HIDDEN_TEXT_FILTERED','OCR_APPLIED'].includes(w.code));
+ const incomplete=warnings.some(w=>!completeWarnings.has(w.code));
  const result=lintBlocks(parsed.blocks,profile,incomplete?['Kordoc 파서 경고가 있습니다. parserWarnings를 확인하세요.']:[]);
  result.parserWarnings=warnings;
  return {...result,file:path,inputFormat:'hwpx'};
